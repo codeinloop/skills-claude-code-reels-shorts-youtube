@@ -1,0 +1,4 @@
+# Venv do OpenColorIO (só para gerar LUT de Apple Log): uv venv --python 3.11 ~/.cache/video-editor/ocio-venv
+#   uv pip install --python <venv-python> -r requirements/ocio.txt
+opencolorio==2.6.0
+numpy==2.4.6

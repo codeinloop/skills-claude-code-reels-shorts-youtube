@@ -1,0 +1,13 @@
+# Os scripts rodam no Git Bash (Windows) e no bash/zsh (Mac/Linux): LF sempre
+# (core.autocrlf=true no Windows transformaria todo checkout em CRLF e quebraria os shebangs).
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.mov binary
+*.MOV binary
+*.mp4 binary
+*.mkv binary
+*.wav binary
+*.mp3 binary
+*.npy binary
