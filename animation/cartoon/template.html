@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="vendor/gsap.min.js"></script>
+    <script src="vendor/DrawSVGPlugin.min.js"></script>
+    <style>
+      /* estilo cartoon-explicativo (animation/cartoon/style.md). Cores e fontes: só do tema (animation/themes/<name>.json),
+         injetado abaixo como variáveis CSS e como `const THEME` no script. Faixa do título 0-428 · modo split: cena 428-1170, câmera 1170-1920, legenda na emenda · modo cartoon: cena 428-1920 ·
+         modo cam: câmera 428-1920. Texto sempre em x 70-930, y 240-1440 e fora da cabeça (a guarda no fim confere). */
+      /*__THEME_CSS__*/
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: var(--f-title); font-weight: var(--w-title); color: var(--text); }
+      .abs { position: absolute; left: 0; top: 0; }
+      #cambg { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+      #cambg video { position: absolute; left: -60px; top: 300px; width: 1200px; height: 1700px; object-fit: cover; filter: blur(30px) brightness(0.45) saturate(1.1); }
+      #camclip { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+      #camxf { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      #camxf video { display: block; width: __CAMW__px; height: __CAMH__px; }
+      #hb { position: absolute; visibility: hidden; }
+      #panel { position: absolute; left: 0; top: 428px; width: 1080px; height: 1492px; overflow: hidden; opacity: 0; background: var(--panel); }
+      #panel svg.scene { position: absolute; left: 0; top: 0; width: 1080px; overflow: hidden; opacity: 0; }
+      .broll { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+      .broll video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+      #grain { position: absolute; inset: 0; background-image: url("assets/grain.png"); background-size: 540px 746px; opacity: 0.55; mix-blend-mode: soft-light; pointer-events: none; }
+      #vig { position: absolute; inset: 0; pointer-events: none; }
+      #seam { position: absolute; left: 0; top: 1168px; width: 1080px; height: 4px; background: var(--strong); opacity: 0; }
+      #band { position: absolute; left: 0; top: 0; width: 1080px; height: 428px; background: var(--band); border-bottom: 4px solid var(--strong); }
+      #title { position: absolute; left: 0; right: 0; text-align: center; font-weight: var(--w-title); line-height: 1.16; letter-spacing: 0.01em; }
+      #title .l1 { color: var(--text); } #title .l2 { color: var(--soft); }
+      .hl { position: absolute; left: 0; width: 1080px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+      .hrow { display: flex; gap: 0.42em; white-space: nowrap; line-height: 1.04; font-weight: var(--w-title); }
+      .hw { display: inline-block; opacity: 0; color: var(--text); -webkit-text-stroke: 0.2em var(--bg); paint-order: stroke fill;
+            text-shadow: 0 0.09em 0 var(--bg), 0 0.16em 0.3em rgba(0,0,0,0.45); }
+      /* cor por sentido: l = suave, p = destaque, g = positivo, a = alerta (negativo), m = fonte mono */
+      .hw.l { color: var(--soft); } .hw.p { color: var(--highlight); } .hw.g { color: var(--positive); } .hw.a { color: var(--warning); }
+      .hw.m { font-family: var(--f-mono); font-weight: var(--w-mono); }
+      .cap { position: absolute; left: 0; width: 1080px; display: flex; justify-content: center; opacity: 0; pointer-events: none; }
+      .cap .ct { display: inline-block; font-weight: var(--w-title); white-space: nowrap; line-height: 1;
+             color: var(--text); -webkit-text-stroke: 0.2em var(--bg); paint-order: stroke fill; text-shadow: 0 0.08em 0 var(--bg); }
+      .cap .k { color: var(--soft); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="__TOTAL__" data-width="1080" data-height="1920" data-fps="30">
+      <div id="cambg"><video id="vbg" class="clip" src="assets/cam_bg.mp4" muted playsinline data-start="0" data-duration="__MAIN__" data-track-index="1"></video></div>
+      <div id="camclip"><div id="camxf">
+        <video id="vcam" class="clip" src="assets/cam_wide.mp4" muted playsinline data-start="0" data-duration="__MAIN__" data-track-index="0"></video>
+        <div id="hb"></div>
+      </div></div>
+      <div id="panel"><div id="brolls" class="abs" style="width:1080px;height:100%">__BROLL_HTML__</div><div id="scenes" class="abs" style="width:1080px;height:1492px"></div><div id="vig"></div><div id="grain"></div></div>
+      <div id="seam"></div>
+      <div id="heads" class="abs" style="width:1080px;height:1920px"></div>
+      <div id="caps" class="abs" style="width:1080px;height:1920px"></div>
+      <div id="band"><div id="title"></div></div>
+      <audio id="voice" src="assets/voice.m4a" data-start="0" data-duration="__MAIN__" data-track-index="2" data-volume="1"></audio>
+      __AUDIO__
+    </div>
+    <script>
+      gsap.registerPlugin(DrawSVGPlugin);
+      const SHOTS = __SHOTS__, HEADS = __HEADS__, CAPS = __CAPS__, MAIN = __MAIN__, FACE = __FACE__, CAMV = __CAMV__, TITLE = __TITLE__, BROLL = __BROLL__, CUTS = __CUTS__, JUMP = __JUMP__;
+      const SAFE = { l: 70, r: 930, t: 240, b: 1440 }, BAND = 428, SEAM = 1170, VIG = "__VIG__";
+      const master = gsap.timeline({ paused: true });
+      const tl = gsap.timeline();
+      master.add(tl, 0);
+      const SCN = {};                  // cenas do job: SCN[nome] = (svg, shot, m, H) => { desenha + anima em tempo absoluto }
+      const $ = (s) => document.querySelector(s);
+      /*__SCENES__*/
+      const m = M(tl);
+
+      // ------------------------------------------------------------ faixa do título (tamanho calculado no Python)
+      $("#title").innerHTML = '<div class="l1">' + TITLE.l1 + '</div><div class="l2">' + TITLE.l2 + "</div>";
+      Object.assign($("#title").style, { fontSize: TITLE.size + "px", top: TITLE.top + "px" });
+
+      // ------------------------------------------------------------ câmera: enquadramento por modo, a partir da cabeça (px do vídeo)
+      const headSrc = (a, b) => { const B = FACE.b; let r = null;
+        for (let i = Math.max(0, Math.floor(a / FACE.dt)); i <= Math.min(B.length - 1, Math.ceil(b / FACE.dt)); i++) {
+          const x = B[i]; if (!x) continue; r = r ? [Math.min(r[0], x[0]), Math.min(r[1], x[1]), Math.max(r[2], x[2]), Math.max(r[3], x[3])] : x.slice(); }
+        return r || FACE.med; };
+      const headMed = (a, b) => { const B = FACE.b, xs = [];
+        for (let i = Math.max(0, Math.floor(a / FACE.dt)); i <= Math.min(B.length - 1, Math.ceil(b / FACE.dt)); i++) if (B[i]) xs.push(B[i]);
+        if (!xs.length) return FACE.med;
+        return [0, 1, 2, 3].map((k) => { const v = xs.map((x) => x[k]).sort((p, q) => p - q); return v[v.length >> 1]; }); };
+      function fit(mode, t0, t1, o) {
+        const b = headSrc(t0, t1), hh = b[3] - b[1], cx = (b[0] + b[2]) / 2;
+        let s, ty, close = false;
+        // close: a escala mínima (vídeo na largura do quadro) deixa a cabeça maior que a faixa (câmera colada na lente):
+        // prende o queixo em vez do cabelo; o topo da cabeça sai pela emenda/faixa e a legenda do split sobe para cima da emenda
+        if (mode === "split") {          // cabeça ≈ 520 px, cabelo 55 px abaixo da emenda; o vídeo cobre o painel inteiro
+          s = Math.max((o.hs || 520) / hh, (1920 - SEAM - 55) / (CAMV.h - b[1]), 1080 / CAMV.w);
+          ty = SEAM + 55 - b[1] * s;
+          if (ty + b[3] * s > 1890) {    // pela mediana do plano (a união de um plano longo é grande demais): olhos ~32 %, boca ~80 % da caixa
+            const md = headMed(t0, t1);
+            close = true; ty = Math.max(1920 - CAMV.h * s, Math.min(SEAM, 1530 - (md[1] + 0.56 * (md[3] - md[1])) * s));
+          }
+        } else {                         // cam: cabelo em 440, queixo em ≤ 1356 (legenda em 1400); sobra embaixo = fundo desfocado
+          s = Math.max((1356 - 440) / hh * (o.zoom || 1), 1080 / CAMV.w);
+          ty = 440 - b[1] * s;
+          if (ty + b[3] * s > 1356) { close = true; ty = Math.min(BAND, 1356 - b[3] * s); }
+          // câmera horizontal com a cabeça baixa no quadro: o vídeo acabava antes de y 1920 e sobrava a faixa desfocada do
+          // #cambg ("vinheta bugada", 2026-12-07). O vídeo desce até a borda de baixo e cresce o bastante para o queixo
+          // continuar acima da legenda (y 1356)
+          if (ty + CAMV.h * s < 1920) { s = Math.max(s, (1920 - 1356) / Math.max(1, CAMV.h - b[3])); ty = 1920 - CAMV.h * s; }
+        }
+        const tx = Math.min(0, Math.max(1080 - CAMV.w * s, 540 - cx * s));
+        return { s, tx, ty, close };
+      }
+      const XF = [];                     // [t0, t1, mode, xf] para a guarda
+      gsap.set(["#camclip", "#panel", "#cambg", "#seam"], { opacity: 0 });
+      for (const sh of SHOTS) {
+        const t = sh.t, t1 = sh.t + sh.d;
+        if (sh.mode === "cartoon") {
+          tl.set("#camclip", { opacity: 0 }, t); tl.set("#cambg", { opacity: 0 }, t); tl.set("#seam", { opacity: 0 }, t);
+          tl.set("#panel", { opacity: 1, top: BAND, height: 1920 - BAND }, t);
+        } else {
+          const xf = fit(sh.mode, t, t1, sh);
+          XF.push([t, t1, sh.mode, xf]);
+          const top = sh.mode === "split" ? SEAM : BAND;
+          tl.set("#camxf", { x: xf.tx, y: xf.ty, scale: xf.s }, t);
+          tl.set("#camclip", { opacity: 1, clipPath: `inset(${top}px 0px 0px 0px)` }, t);
+          tl.set("#cambg", { opacity: sh.mode === "cam" ? 1 : 0 }, t);
+          tl.set("#seam", { opacity: sh.mode === "split" ? 1 : 0 }, t);
+          if (sh.mode === "split") tl.set("#panel", { opacity: 1, top: BAND, height: SEAM - BAND }, t);
+          else tl.set("#panel", { opacity: 0 }, t);
+          // empurrão lento na câmera (o cartoon tem o seu Ken Burns): escala em volta do rosto. Com JUMP, cada jump cut
+          // dentro do plano alterna o zoom 1 ↔ JUMP[modo] (esconde o salto do jump cut)
+          const k = 1 + (sh.push === 0 ? 0 : (sh.push || 0.04)), cx = 540, cy = sh.mode === "split" ? (xf.close ? 1890 : SEAM + 55) : 1356;   // split: cresce para baixo a partir do cabelo; cam: para cima a partir do queixo (a legenda fica livre)
+          const zk = JUMP ? (sh.jump || JUMP[sh.mode] || 1) : 1;
+          const ed = [t, ...(zk !== 1 ? CUTS.filter((c) => c > t + 0.12 && c < t1 - 0.12) : []), t1];
+          const XK = (kk) => ({ x: cx - (cx - xf.tx) * kk, y: cy - (cy - xf.ty) * kk, scale: xf.s * kk });
+          for (let i = 0; i + 1 < ed.length; i++) {
+            const z = i % 2 ? zk : 1, ka = z * (1 + (k - 1) * (ed[i] - t) / sh.d), kb = z * (1 + (k - 1) * (ed[i + 1] - t) / sh.d);
+            if (ka === 1 && kb === 1) continue;
+            tl.fromTo("#camxf", XK(ka), Object.assign(XK(kb), { duration: ed[i + 1] - ed[i], ease: "none", immediateRender: false }), ed[i]);
+          }
+          if (t < 0.01) gsap.set("#camxf", { x: xf.tx, y: xf.ty, scale: xf.s });
+        }
+        if (t < 0.01) {                  // estado do quadro 0 (um set do timeline em t=0 se desfaz quando o player volta a 0)
+          gsap.set("#panel", sh.mode === "cartoon" ? { opacity: 1, top: BAND, height: 1920 - BAND } : sh.mode === "split" ? { opacity: 1, top: BAND, height: SEAM - BAND } : { opacity: 0 });
+          gsap.set("#camclip", { opacity: sh.mode === "cartoon" ? 0 : 1, clipPath: `inset(${sh.mode === "split" ? SEAM : BAND}px 0px 0px 0px)` });
+          gsap.set("#seam", { opacity: sh.mode === "split" ? 1 : 0 }); gsap.set("#cambg", { opacity: sh.mode === "cam" ? 1 : 0 });
+        }
+        // cena (svg) do plano
+        if (sh.scene) {
+          const H = sh.mode === "split" ? SEAM - BAND : 1920 - BAND;
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "scene"); svg.setAttribute("viewBox", `0 0 1080 ${H}`); svg.setAttribute("height", H);
+          svg.style.height = H + "px"; svg.dataset.name = sh.scene;
+          $("#scenes").appendChild(svg);
+          if (!SCN[sh.scene]) console.error("LAYOUT cena inexistente: " + sh.scene);
+          else SCN[sh.scene](svg, sh, m, H);
+          if (t < 0.01) gsap.set(svg, { opacity: 1 }); else { gsap.set(svg, { opacity: 0 }); tl.set(svg, { opacity: 1 }, t); }
+          tl.set(svg, { opacity: 0 }, t1);
+          // vinheta mais escura nas cenas "negativas"
+        }
+        tl.set("#vig", { background: sh.dark ? `radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(${VIG},0.75) 100%)` : `radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 60%, rgba(${VIG},0.45) 100%)` }, t);
+        if (t < 0.01) gsap.set("#vig", { background: sh.dark ? `radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(${VIG},0.75) 100%)` : `radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 60%, rgba(${VIG},0.45) 100%)` });
+      }
+      // ------------------------------------------------------------ b-roll: vídeo no painel (embaixo das cenas), object-fit cover;
+      // o enquadramento muda com o modo do plano (pos = {split: "50% 50%", cartoon: "55% 50%"})
+      for (const b of BROLL) {
+        const el = document.getElementById("br_" + b.id), v = el.querySelector("video");
+        if (b.box) gsap.set(el, { left: b.box[0], top: b.box[1], width: b.box[2], height: b.box[3], right: "auto", bottom: "auto", borderRadius: b.radius || 0 });
+        if (b.fit) v.style.objectFit = b.fit;
+        gsap.set(el, { opacity: b.t < 0.01 ? 1 : 0 });
+        if (b.t >= 0.01) tl.set(el, { opacity: 1 }, b.t);
+        tl.set(el, { opacity: 0 }, b.t + b.d);
+        for (const sh of SHOTS) if (sh.t >= b.t - 1e-6 && sh.t < b.t + b.d) {
+          const pos = (b.pos || {})[sh.mode] || "50% 50%";
+          if (sh.t < b.t + 0.01) gsap.set(v, { objectPosition: pos });
+          tl.set(v, { objectPosition: pos }, Math.max(b.t, sh.t));
+        }
+        if (b.push) tl.fromTo(v, { scale: 1 }, { scale: 1 + b.push, duration: b.d, ease: "none", immediateRender: false }, b.t);
+      }
+      const modeAt = (t) => { for (const sh of SHOTS) if (t >= sh.t - 1e-6 && t < sh.t + sh.d) return sh.mode; return SHOTS[SHOTS.length - 1].mode; };
+
+      // ------------------------------------------------------------ títulos animados (palavra por palavra; tamanhos do Python)
+      for (const h of HEADS) {
+        const box = document.createElement("div"); box.className = "hl"; box.dataset.name = h.name;
+        box.style.top = (h.y - h.hgt / 2) + "px";
+        h.rows.forEach((row) => {
+          const r = document.createElement("div"); r.className = "hrow"; r.style.fontSize = row.size + "px";
+          row.words.forEach((w) => {
+            const s = document.createElement("span"); s.className = "hw " + (w.c || ""); s.textContent = w.w; r.appendChild(s);
+            gsap.set(s, { opacity: 0 });
+            tl.set(s, { opacity: 1 }, w.at);
+            tl.fromTo(s, { scale: 0.35, y: 18, transformOrigin: "50% 70%" }, { scale: 1, y: 0, duration: 0.26, ease: "back.out(2.2)", immediateRender: false }, w.at);
+            if (w.at < 0.01) gsap.set(s, { opacity: 1 });
+          });
+          box.appendChild(r);
+        });
+        $("#heads").appendChild(box);
+        const tout = h.t + h.d;
+        if (h.out === "cut") tl.set(box, { opacity: 0 }, tout);
+        else tl.fromTo(box, { opacity: 1 }, { opacity: 0, duration: 0.18, ease: "none", immediateRender: false }, tout - 0.18);
+      }
+
+      // ------------------------------------------------------------ legenda (1–2 palavras; posição pelo modo)
+      const xfAt = (t) => XF.find((x) => t >= x[0] - 1e-3 && t < x[1]);
+      for (const c of CAPS) {
+        const d = document.createElement("div"); d.className = "cap"; d.style.fontSize = c.size + "px";
+        const X = c.mode === "split" ? xfAt(c.t) : null;          // split close: a testa encosta na emenda → legenda inteira acima dela
+        const cy = c.mode === "split" ? (X && X[3].close ? SEAM - c.size * 0.62 : SEAM) : 1400;
+        d.style.top = (cy - c.size * 0.52) + "px";
+        d.innerHTML = '<span class="ct">' + c.words.map((w) => w.k ? '<span class="k">' + w.w + "</span>" : w.w).join(" ") + "</span>";
+        $("#caps").appendChild(d);
+        if (c.t < 0.01) gsap.set(d, { opacity: 1 }); else tl.set(d, { opacity: 1 }, c.t);
+        tl.fromTo(d.firstChild, { scale: 1.12 }, { scale: 1, duration: 0.09, ease: "power2.out", immediateRender: false }, c.t);
+        tl.set(d, { opacity: 0 }, c.e);
+      }
+
+      // ------------------------------------------------------------ guarda: texto na margem segura e fora da cabeça.
+      // Roda depois que as fontes do tema carregam (com a fonte reserva as medidas saem 5–15 % mais largas) e só então
+      // o timeline é registrado: o HyperFrames espera o registro, então nenhum quadro é capturado antes da guarda.
+      Promise.all(Array.from(document.fonts, (f) => f.load().catch(() => null))).then(() => document.fonts.ready).then(() => {
+      const BAD = [];
+      const hits = {}, SVGRUN = {};
+      const HB = $("#hb");
+      for (let t = 0.02; t < MAIN; t += 0.1) {
+        master.seek(t, false);
+        const mode = modeAt(t);
+        let H = null;
+        if (mode !== "cartoon") {
+          const b = headSrc(t - 0.2, t + 0.2);
+          Object.assign(HB.style, { left: b[0] + "px", top: b[1] + "px", width: (b[2] - b[0]) + "px", height: (b[3] - b[1]) + "px" });
+          H = HB.getBoundingClientRect();
+          if (mode === "split" && H.top < SEAM) H = { left: H.left, right: H.right, top: SEAM, bottom: H.bottom };
+        }
+        const vis = (e) => { let o = 1, n = e; while (n && n !== document.body) { o *= parseFloat(getComputedStyle(n).opacity); n = n.parentElement; } return o; };
+        document.querySelectorAll(".hw, .cap .ct").forEach((e) => {
+          if (vis(e) < 0.05) return;
+          const R = e.getBoundingClientRect(), key = (e.closest(".hl") ? "título " + e.closest(".hl").dataset.name : "legenda '" + e.textContent + "'");
+          if (R.width < 1) return;
+          if (R.left < SAFE.l - 1 || R.right > SAFE.r + 1 || R.top < SAFE.t - 1 || R.bottom > SAFE.b + 1)
+            (hits["fora da margin: " + key] = hits["fora da margin: " + key] || []).push(t.toFixed(2) + " [" + [R.left, R.top, R.right, R.bottom].map(Math.round).join(",") + "]");
+          if (H) { const ox = Math.min(R.right, H.right) - Math.max(R.left, H.left), oy = Math.min(R.bottom, H.bottom) - Math.max(R.top, H.top);
+            if (ox > 0 && oy > 0) (hits["na cabeça: " + key] = hits["na cabeça: " + key] || []).push(t.toFixed(2) + " (" + Math.round(oy) + " px; cabeça y " + Math.round(H.top) + "–" + Math.round(H.bottom) + ", texto " + Math.round(R.top) + "–" + Math.round(R.bottom) + ")"); }
+        });
+        // texto desenhado nas cenas (cartões, carimbos, placas): só conta se ficar fora da margem por ≥ 0,5 s seguidos,
+        // para não acusar a entrada de um carimbo ou de um slide que nasce fora do quadro
+        document.querySelectorAll("#scenes svg text").forEach((e, i) => {
+          const R = e.getBoundingClientRect();
+          const out = R.width >= 1 && vis(e) >= 0.05 && getComputedStyle(e).visibility !== "hidden" &&
+            (R.left < SAFE.l - 1 || R.right > SAFE.r + 1 || R.top < SAFE.t - 1 || R.bottom > SAFE.b + 1);
+          const k = "arte '" + e.textContent.slice(0, 28) + "'#" + i;
+          const run = (SVGRUN[k] = out ? (SVGRUN[k] || 0) + 1 : 0);
+          if (run === 5) (hits["fora da margin: " + k] = hits["fora da margin: " + k] || []).push((t - 0.4).toFixed(2) + " [" + [R.left, R.top, R.right, R.bottom].map(Math.round).join(",") + "]");
+        });
+        // desenhos (os atores C.at de cada cena: personagens, cartões, objetos): só na horizontal, x 70–930, porque o cabo
+        // do lustre sobe por trás da faixa e o chão passa de y 1440 de propósito; mesma regra dos 0,5 s seguidos
+        document.querySelectorAll("#scenes svg .kb > g > g.a[id]").forEach((e) => {
+          const R = e.getBoundingClientRect();
+          const out = R.width >= 1 && vis(e) >= 0.05 && (R.left < SAFE.l - 1 || R.right > SAFE.r + 1);
+          const k = "desenho #" + e.id;
+          const run = (SVGRUN[k] = out ? (SVGRUN[k] || 0) + 1 : 0);
+          if (run === 5) (hits["fora da margin: " + k] = hits["fora da margin: " + k] || []).push((t - 0.4).toFixed(2) + " [x " + Math.round(R.left) + "–" + Math.round(R.right) + "]");
+        });
+      }
+      master.seek(0, false);
+      Object.entries(hits).forEach(([k, v]) => BAD.push(k + " em " + v.slice(0, 4).join(", ") + (v.length > 4 ? " … (" + v.length + " quadros)" : "")));
+      window.__layout = { bad: BAD };
+      BAD.forEach((b) => console.error("LAYOUT " + b));
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = master;
+      });
+    </script>
+  </body>
+</html>

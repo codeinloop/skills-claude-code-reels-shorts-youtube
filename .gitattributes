@@ -11,3 +11,4 @@
 *.wav binary
 *.mp3 binary
 *.npy binary
+*.ttf binary

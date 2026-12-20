@@ -1,0 +1,27 @@
+{
+  "name": "neutral",
+  "_about": "Tema padrão: grafite e azul, Inter + JetBrains Mono (fontes livres, OFL). Copie este arquivo para criar o seu.",
+  "brand": "",
+  "handle": "@seucanal",
+  "colors": {
+    "bg":    "#0d1117",
+    "band":    "#161b22",
+    "panel":   "#1c2330",
+    "line":    "#2d3748",
+    "text":    "#f5f7fa",
+    "muted":  "#9aa4b2",
+    "highlight": "#3b82f6",
+    "strong":    "#1d4ed8",
+    "soft":    "#93c5fd",
+    "positive": "#22c55e",
+    "warning":   "#f97316"
+  },
+  "fonts": {
+    "title": {"family": "Inter", "file": "Inter-ExtraBold.ttf", "weight": 800},
+    "text":  {"family": "Inter", "file": "Inter-Bold.ttf", "weight": 700},
+    "light":   {"family": "Inter", "file": "Inter-Regular.ttf", "weight": 400},
+    "mono":   {"family": "JetBrains Mono", "file": "JetBrainsMono-Bold.ttf", "weight": 700}
+  },
+  "music": null,
+  "music_gain": 0.15
+}

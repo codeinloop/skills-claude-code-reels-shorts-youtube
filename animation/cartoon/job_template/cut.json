@@ -1,0 +1,14 @@
+{
+ "_about": "Cartoon-explicativo de __JOB__. Ritmo de Reels: corte seco em toda pausa > 0,25 s, sem respiro (pad_in 0), muletas e repetições fora; uma ideia dita duas vezes fica só a última versão completa. Se a respiração/sala esconde as pausas, ponha sil_db (ex. -50). Por entrada: start/end (tempo de câmera) prendem o corte num quadro quieto. Campos em common/cut.py.",
+ "raw": "__RAW__",
+ "lut": "__LUT__",
+ "_lut_note": "__LUT_NOTE__",
+ "loudness": -14,
+ "max_len": 400,
+ "gap": 0.25,
+ "pad_in": 0,
+ "join": 0.25,
+ "word_fix": {},
+ "seq": [],
+ "_out_notes": []
+}

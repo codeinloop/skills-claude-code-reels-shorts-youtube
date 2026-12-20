@@ -1,0 +1,27 @@
+{
+  "name": "codeinloop",
+  "_about": "Exemplo de tema de canal: azul-marinho, roxo e lavanda. A fonte da marca original (Century Gothic) não pode ser redistribuída; Jost é a geométrica livre mais próxima. Para usar a fonte comercial que você tem licença, ponha o .ttf em themes/_fonts/ (fica fora do git: *.local.ttf) e troque o arquivo aqui.",
+  "brand": "codeinloop",
+  "handle": "@codeinloop",
+  "colors": {
+    "bg":    "#0b0c24",
+    "band":    "#0f102c",
+    "panel":   "#16173f",
+    "line":    "#2a2b5e",
+    "text":    "#eef0ff",
+    "muted":  "#9898c0",
+    "highlight": "#a855f7",
+    "strong":    "#7c3aed",
+    "soft":    "#c9a8ff",
+    "positive": "#34d399",
+    "warning":   "#fb7185"
+  },
+  "fonts": {
+    "title": {"family": "Jost", "file": "Jost-ExtraBold.ttf", "weight": 800},
+    "text":  {"family": "Jost", "file": "Jost-Bold.ttf", "weight": 700},
+    "light":   {"family": "Jost", "file": "Jost-Medium.ttf", "weight": 500},
+    "mono":   {"family": "JetBrains Mono", "file": "JetBrainsMono-Bold.ttf", "weight": 700}
+  },
+  "music": null,
+  "music_gain": 0.15
+}

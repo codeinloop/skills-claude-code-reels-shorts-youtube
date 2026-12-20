@@ -1,173 +1,234 @@
-# video-editor-workflow
+# Claude Code Skills for Reels, Shorts and YouTube
 
-Workflow de edição de vídeo conduzido pelo **Claude Code**: você entrega o clipe bruto e conversa; o Claude
-transcreve, propõe o corte, monta a timeline e gera os gráficos. Dois produtos:
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-- **Vídeo longo (YouTube)**: transcrição WhisperX → plano de corte → **timeline OTIO trimável** para o seu editor
-  de vídeo (câmera na V1, tela/PIP na V2) → overlays HyperFrames com alfa em V3+ → legenda `.srt` e capítulos. O corte
-  nunca é achatado num MP4: os ajustes finos você faz no editor.
-- **Short vertical 9:16 (Reels / TikTok / Shorts)**: as falas escolhidas emendadas palavra a palavra, cortes encaixados
-  no áudio real, legenda animada, zooms nos jump cuts, cartões, efeitos sonoros e trilha com ducking. Renderizado pelo
-  HyperFrames, sem editor.
+A video editing workflow driven by **Claude Code**: project skills plus Python tools that turn a raw camera clip into
+**Instagram Reels, TikTok, YouTube Shorts, Instagram Stories and long YouTube videos**, delivered in 4K. You hand over
+the raw clip and talk; Claude transcribes it with WhisperX, writes the cut, checks it word by word, builds the visual
+layer in HyperFrames (HTML + GSAP) and renders with ffmpeg. There is no video editor in the loop.
 
-Funciona em **Windows** (Git Bash, NVENC + CUDA com GPU NVIDIA), **macOS** (VideoToolbox, WhisperX em CPU) e Linux.
-Tudo que muda entre máquinas fica em `scripts/vetools.py` / `scripts/_env.sh`; o resto é igual.
+What one recording can become:
 
-## Instalação
+| Product | Format | What it has |
+|---|---|---|
+| **Stories** | 9:16, parts of up to 59.5 s | only the talk: mistakes and retakes cut, good color, nothing on top |
+| **Reels / TikTok / Shorts** | 9:16 | dynamic cuts, word-by-word captions, zoom on cuts, cards and panels, sound effects and music with ducking |
+| **Cartoon explainer** | 9:16 | a band with the thesis, split / drawing / camera shots, animated SVG scenes, titles built from the spoken words |
+| **Narration only** | 9:16 | the whole video animated over a recorded narration (no synthetic voice) |
+| **Long video (YouTube)** | 16:9 | camera with alternating zoom, screen recording with a round PIP, slide + camera, chapter cards, support animations on what is said, `.srt` and chapters |
+| **Talk** | 16:9 | one fixed camera at the back of the room becomes several framings; slide changes and people walking past the lens are handled |
+| **Covers** | 9:16 | three covers per video (catchy, SEO, neutral) from a frame of the video itself, or from a scene when there is no face |
 
-**Use o prompt**: siga [`INSTALL_PROMPT.md`](INSTALL_PROMPT.md). Você clona o repo, abre o Claude Code na pasta, cola o
-prompt, e o Claude diagnostica a máquina, instala o que falta (pedindo confirmação), cria os venvs, roda um teste de
-ponta a ponta com um clipe seu e registra os fatos da máquina em `CLAUDE.local.md`.
+What makes it work is not a prompt, it is verification. The cut is written as ranges of words, every edge is snapped
+to the real silence in the audio, suspicious windows are transcribed again to find restarts that WhisperX swallows,
+and the assembled base is transcribed once more and compared word by word with what should have stayed. Only then
+does anything render.
 
-Para conferir o ambiente a qualquer momento:
+Built and tested on **Windows 11 with an NVIDIA GPU** (Git Bash, NVENC, WhisperX on CUDA). `common/vetools.py` also
+handles **macOS** (VideoToolbox, WhisperX on CPU) and **Linux**; everything that changes between machines lives in
+`common/vetools.py` and `common/_env.sh`.
+
+## Installation
+
+**Use the prompt**: follow [`INSTALL_PROMPT.md`](INSTALL_PROMPT.md). Clone the repo, open Claude Code in the folder
+and paste the prompt. Claude checks the machine, installs what is missing (asking first), creates the venvs, runs an
+end-to-end test with one of your clips and records the machine facts in `CLAUDE.local.md`.
+
+To check the environment at any time (any Python 3 works):
 
 ```
-python scripts/doctor.py          # completo (inclui npx hyperframes@0.8.40 doctor)
-python scripts/doctor.py --quick  # sem as checagens do npx
+python -m common.doctor          # full (includes npx hyperframes@0.8.40 doctor)
+python -m common.doctor --quick  # without the npx checks
 ```
 
 <details>
-<summary>Instalação manual (resumo do que o prompt faz)</summary>
+<summary>Manual installation (what the prompt does)</summary>
 
-| Componente | Windows | macOS | Para quê |
+| Component | Windows | macOS | Used for |
 |---|---|---|---|
-| Git + Git Bash | Git for Windows | (sistema) | repo e scripts `.sh` |
-| ffmpeg/ffprobe | `winget install Gyan.FFmpeg` ou `choco install ffmpeg` | `brew install ffmpeg` | tudo |
-| Node 22+ | `winget install OpenJS.NodeJS.LTS` | `brew install node` | HyperFrames (`npx`) |
-| uv | `winget install astral-sh.uv` | `brew install uv` | venvs Python 3.11 |
-| Venv WhisperX | lock CUDA (abaixo) | `whisperx==3.8.6 torch==2.8.0 torchaudio==2.8.0` (CPU) | transcrição |
-| Venv OCIO | `requirements/ocio.txt` | idem | LUT Apple Log (opcional) |
+| Git + Git Bash | Git for Windows | (system) | repo and `.sh` scripts |
+| ffmpeg/ffprobe | `winget install Gyan.FFmpeg` or `choco install ffmpeg` | `brew install ffmpeg` | everything |
+| Node 22+ | `winget install OpenJS.NodeJS.LTS` | `brew install node` | HyperFrames (`npx`) and GSAP |
+| Chrome | installed | installed | HyperFrames render, covers |
+| uv | `winget install astral-sh.uv` | `brew install uv` | Python 3.11 venvs |
+| WhisperX venv | CUDA lock (below) | `whisperx==3.8.6 torch==2.8.0 torchaudio==2.8.0` (CPU) | transcription and checks |
+| OpenCV in the same venv | `requirements/extras.txt` | same | face, skin, talk |
+| OCIO venv | `requirements/ocio.txt` | same | Apple Log LUT (optional) |
 
 ```
 uv venv --python 3.11 ~/.cache/video-editor/whisperx-venv
-# GPU NVIDIA (Windows/Linux): exatamente o conjunto verificado, sem resolver dependências
+# NVIDIA GPU (Windows/Linux): exactly the verified set, no dependency resolution
 uv pip install --python ~/.cache/video-editor/whisperx-venv/Scripts/python.exe --no-deps \
   -r requirements/whisperx-cuda-lock.txt \
   --extra-index-url https://download.pytorch.org/whl/cu128 --index-strategy unsafe-best-match
+uv pip install --python ~/.cache/video-editor/whisperx-venv/Scripts/python.exe --no-deps -r requirements/extras.txt
 
 uv venv --python 3.11 ~/.cache/video-editor/ocio-venv
 uv pip install --python ~/.cache/video-editor/ocio-venv/Scripts/python.exe -r requirements/ocio.txt
-~/.cache/video-editor/ocio-venv/Scripts/python.exe scripts/make_applelog2_lut.py luts/applelog2_to_709_aces2.cube
+~/.cache/video-editor/ocio-venv/Scripts/python.exe -m common.make_applelog2_lut luts/applelog2_to_709_aces2.cube
 
 npx --yes hyperframes@0.8.40 doctor
 git config core.filemode false   # Windows
 ```
-(No Mac/Linux o python do venv é `bin/python`.)
+(On macOS/Linux the venv python is `bin/python`.)
 </details>
 
-## Modo de usar
+## How to use it
 
-O jeito normal é conversar com o Claude Code dentro desta pasta. A skill `editing-video-job` (em `.claude/skills/`)
-carrega o runbook e as regras; você não precisa decorar comandos. Exemplos de pedido:
+The normal way is to talk to Claude Code inside this folder. The skills in `.claude/skills/` carry the steps and the
+rules, so you do not need to remember commands. Example requests:
 
-- *"Novo job: `D:\gravacoes\A001_C017.mov`, assunto: como hospedar um site barato. Quero um short de 45 a 60 s com o
-  melhor gancho."*
-- *"Mesmo job, agora o vídeo longo: tem a gravação de tela em `D:\obs\2026-11-02.mkv`. Monta a timeline, com a tela
-  em PIP nos trechos de demonstração."*
-- *"Exportei a timeline trimada em `projects/<job>/timeline/final.otio`. Gera a legenda e os capítulos."*
-- *"A prévia ficou boa, só tira o cartão do minuto 0:32 e troca a legenda de 'Cloud' para 'Claude'. Renderiza a final."*
-- *"Escreve o texto de postagem do short (título, descrição, tags)."*
+- *"New job: `D:\recordings\A001_C017.mov`, topic: cheap website hosting. I want Stories and a Reels."*
+- *"In the Reels, open with the question from the question box and show a panel when I list the three sites."*
+- *"Make this cut in the cartoon explainer style, with the codeinloop theme."*
+- *"YouTube video for this job: the screen recording is `D:\obs\2026-11-02.mkv`. Screen with PIP during the demos and
+  an animation on every explanation."*
+- *"Edit the talk: fixed camera at the back, cut the questions at the end."*
+- *"Make the three covers and the posting copy."*
 
-O que esperar em cada job:
+What to expect in every job:
 
-1. **Entrada e transcrição** — o clipe é copiado para `projects/<job>/raw/` (o original nunca é movido) e transcrito
-   com tempo por palavra.
-2. **Proposta de corte** — o Claude lê a transcrição e propõe o roteiro (o que fica, o que sai, retakes encontrados).
-   Você aprova ou ajusta. No vídeo longo ele gera um `review.md` com as palavras removidas ~~riscadas~~ para veto.
-3. **Cor** (câmera em Apple Log) — 3 LUTs candidatas lado a lado em `graphics/color_stills.png`; você escolhe.
-4. **Verificação** — todo corte é encaixado no áudio real e, no short, a base é re-transcrita e comparada palavra por
-   palavra com o roteiro antes de qualquer render.
-5. **Prévia** — `outputs/<job>_PREVIA_540x960.mp4` (short) ou o `.otio` para importar no editor (longo).
-6. **Final** — render de entrega do short / overlays ProRes 4444 para V3+, legenda `.srt`, capítulos e texto de
-   postagem (sem travessão, sem emoji, só o que é dito no vídeo).
+1. **Intake** (skill `edit-video`): the raw clip goes to `projects/<job>/raw/` (copy or link; the original is never
+   moved), with a reading of the file: rotation, audio delay, ISO and white balance when the camera records them.
+2. **Transcription** with per-word timing, plus the text with word indexes for writing the cut.
+3. **Color** (Log cameras): three candidate LUTs side by side and the skin measured in numbers; you pick one. The graded
+   camera is baked once and every product cuts from it.
+4. **Cut** in `<product>/cut.json`: what stays, what goes, the last good take of each idea. Claude proposes; you
+   approve.
+5. **Verification**: edges in silence, suspicious windows transcribed again, assembled base compared word by word.
+6. **Visual layer** (Reels, cartoon, long video) with a layout guard: nothing on the face, nothing outside the safe
+   margin; the render is blocked if anything leaks.
+7. A small **preview** to check on the phone, then the **4K delivery** at −14 LUFS.
 
 <details>
-<summary>Os mesmos passos à mão</summary>
+<summary>The same steps by hand</summary>
 
 ```
-PY=~/.cache/video-editor/whisperx-venv/Scripts/python.exe     # bin/python no Mac/Linux
+PY=~/.cache/video-editor/whisperx-venv/Scripts/python.exe     # bin/python on macOS/Linux
 
-bash scripts/new_job.sh /caminho/CLIPE.mov meu-job
-$PY scripts/transcribe.py meu-job
-python scripts/transcript_txt.py meu-job                       # transcricao_com_tempos.txt com índices de palavra
+# intake and transcription (common)
+$PY -m common.new_job my-job /path/CLIP.mov --product stories --product reels --transcribe
+#   write the "seq" of projects/my-job/<product>/cut.json from transcript/transcript_with_times.txt
+$PY -m common.cut my-job --cut stories plan         # pieces, parts and timings
+$PY -m common.cut my-job --cut stories bake         # graded camera, once (with "lut" in cut.json)
+$PY -m common.gpu_lock --name me -- $PY -m common.retake_scan my-job --cut stories --run
 
-# short
-python scripts/use_template.py meu-job short                   # edite SEQ / hook em projects/meu-job/social/build_social.py
-$PY projects/meu-job/social/build_social.py bake               # só com LUT (luts/meu-job_applelog2_709.cube)
-$PY projects/meu-job/social/build_social.py plan
-$PY projects/meu-job/social/build_social.py base
-PYTHONPATH=scripts $PY scripts/verify_cut.py meu-job
-$PY projects/meu-job/social/build_social.py comp
-npx --yes hyperframes@0.8.40 check projects/meu-job/social/comp
-$PY projects/meu-job/social/build_social.py preview
-$PY projects/meu-job/social/build_social.py render
+# Stories
+$PY -m short.stories my-job base
+$PY -m common.gpu_lock --name me -- $PY -m common.verify_cut my-job --cut stories
+$PY -m short.stories my-job preview
 
-# vídeo longo
-python scripts/use_template.py meu-job long                    # edite KEEP em projects/meu-job/transcript/plan_cuts.py
-$PY projects/meu-job/transcript/plan_cuts.py                   # cuts.json + review.md
-python scripts/build_otio.py meu-job --camera media/CAM_709.mov --screen media/tela_pip.mov \
-  --out timeline/meu-job.otio --name "Título"
-python scripts/otio_check.py projects/meu-job/timeline/meu-job.otio
+# Reels (events in projects/my-job/reels/effects.py)
+$PY -m short.reels my-job base
+$PY -m common.verify_cut my-job --cut reels
+$PY -m short.reels my-job face
+$PY -m short.reels my-job comp
+$PY -m short.reels my-job check                      # layout guard: face clear, everything inside the margin
+$PY -m common.gpu_lock --name me -- $PY -m short.reels my-job render
+$PY -m short.reels my-job preview
+
+# cartoon explainer (projects/my-job/cartoon/cartoon.py and scenes.js, created by new_job --product cartoon)
+$PY projects/my-job/cartoon/cartoon.py base | face | wide | comp | check | snaps | render | preview
+$PY -m animation.cartoon.checklist my-job            # checklist before the 4K render
+$PY -m animation.covers my-job
+
+# long video (projects/my-job/long/assembly.py)
+$PY -m long.sync_screen my-job --camera raw/CAM.mov --screen raw/SCREEN.mkv
+$PY -m long.assemble my-job plan | faces | base | sheet | script | check | gfx | final | contact | subs | preview
+
+# talk (projects/my-job/talk/talk.py)
+$PY -m long.talk my-job frames | track | ocl | passes | plan | sheet | base | master | preview
 ```
-Detalhes de cada etapa: `.claude/skills/editing-video-job/references/`.
+Every module documents its own usage in the docstring at the top. The full step by step is in the skills.
 </details>
 
-### No editor de vídeo (vídeo longo)
-
-Crie o projeto/sequência com a **mesma taxa de quadros da câmera** (timeline e reprodução; se divergirem, o áudio toca
-picotado) e importe o `.otio`. Depois de trimar, exporte a timeline como OTIO: ela devolve os tempos para os scripts
-(legenda, capítulos, posição dos overlays). Não há integração por script com nenhum editor; o `.otio` é a interface.
-
-OTIO (OpenTimelineIO) é um formato aberto. Editores que não abrem `.otio` direto pedem conversão com o `otioconvert` do
-OpenTimelineIO e o adaptador do formato deles (não testado aqui). No primeiro import num editor novo, confira os
-quadros de origem e o áudio linkado, principalmente com arquivos de câmera sem timecode.
-
-## Estrutura
+## Layout
 
 ```
-.claude/skills/            skills do projeto (carregam sozinhas ao abrir o Claude Code aqui)
-  editing-video-job/       runbook, regras editoriais, armadilhas (deste workflow)
-  hyperframes*/            contrato de composição do HyperFrames 0.8.40
-  media-use/               mídia e biblioteca de efeitos sonoros
-  talking-head-recut/      sistema de cartões para overlay de talking head
-scripts/                   ferramentas (vetools.py/_env.sh = tudo que é por máquina)
-templates/social/          builder + composição do short 9:16 (fontes, GSAP)
-templates/long/            plano de corte do vídeo longo
-requirements/              lock do venv WhisperX (CUDA) e do OCIO
-projects/<job>/            um job por vídeo (raw/, transcript/, media/, social/, outputs/ …)
-luts/                      LUTs geradas (fora do git)
-CLAUDE.md                  instruções do projeto para o Claude
-CLAUDE.local.md            fatos desta máquina (fora do git; modelo em CLAUDE.local.md.example)
-INSTALL_PROMPT.md          prompt de instalação
+common/                       what every product uses
+  vetools.py, _env.sh          everything machine-specific (ffmpeg, encoder, venvs, bash, path escaping)
+  new_job.py                   new job: folders, raw clip, file reading, a cut per product, transcription
+  transcribe.py, whisper.py    WhisperX (whole file and in-process)
+  cut.py                       the cut model: cut.json -> pieces -> joined base, parts, bake, contact sheets
+  cut_audit.py                 edges snapped to the real audio
+  retake_scan.py, retranscribe_window.py, stumble_scan.py, suggest_retakes.py   restarts WhisperX hides
+  verify_cut.py, window_verify.py   the base and the delivery compared word by word
+  bake_grade.sh, color_stills.sh, make_applelog2_lut.py, skin_measure.py          color
+  face_track.py, face_track_wide.py   head box per frame
+  gpu_lock.py                  GPU queue across sessions
+  doctor.py                    machine check
+short/                        vertical 9:16
+  stories.py                   cut only, parts <= 59.5 s
+  reels.py, reels_template.html   cards, captions, zoom, sounds, layout guard
+  job_templates/               starting cut.json and effects.py
+long/                         horizontal 16:9
+  assemble.py, support.py      YouTube video built from layouts, with support animations
+  talk/                        fixed camera at the back of the room
+  sync_screen.py, make_screen_sync.py, screen_activity.py   screen recording synced to the camera by audio
+  build_otio.py, otio_check.py, timeline_words.py, words_to_srt.py, chapters.py, ...   optional editor path (OTIO)
+  job_templates/               long and talk
+animation/                    visual layer
+  theme.py, themes/            swappable theme (colors, fonts, brand); free fonts in themes/_fonts
+  hf.py                        HyperFrames 0.8.40: prepare, check, snapshot, 4K render, master, preview
+  sounds.py                    sound effects by name
+  cartoon/                     cartoon explainer kit, job template and checklist
+  support/                     support animations for the long video
+  covers.py, narration.py      covers; narration-only video
+  styles/                      style catalog and analysis of a reference video
+.claude/skills/               project skills (loaded when Claude Code opens here)
+  edit-video/                  intake: job, transcription, color, cut, verification, pitfalls
+  short-video/, long-video/, animation/   one per area
+  hyperframes*/, media-use/, talking-head-recut/   HyperFrames 0.8.40 skills and sound library
+requirements/                 WhisperX venv lock (CUDA), extras (OpenCV), OCIO
+projects/<job>/               one job per video (out of git, except the decisions you choose to version)
+luts/                         generated LUTs (out of git)
+CLAUDE.md                     project instructions for Claude
+CLAUDE.local.md               facts about this machine (out of git; template in CLAUDE.local.md.example)
+INSTALL_PROMPT.md             installation prompt
 ```
 
-Um branch por job (`job/<job>`): o código e as decisões do job (roteiro, `plan_cuts.py`, `build_social.py`,
-transcrição) vão para o git; a mídia nunca (é ignorada por extensão em qualquer pasta).
+## Themes
 
-## Validação deste repositório
+No template has a color or a font in its code: everything comes from `animation/themes/<name>.json` (colors, fonts,
+channel name, handle, music, brand sounds). Two ship with the repo: `neutral` (default) and `codeinloop` (an example
+channel theme). For your own, copy one, change the colors and fonts and use `--theme <name>`, `VE_THEME=<name>` or
+`"theme"` in `job.json`. Free fonts live in `animation/themes/_fonts/`; a commercial font of yours goes in as
+`*.local.ttf`, out of git.
 
-- [ ] `INSTALL_PROMPT.md` roda do começo ao fim numa máquina limpa e `python scripts/doctor.py` termina com "Tudo pronto."
-- [ ] O teste de ponta a ponta da fase 6 gera a prévia do short e o `verify_cut.py` bate palavra por palavra.
-- [ ] O `.otio` de teste importa no seu editor com V1/A1 linkados e os quadros de origem certos.
-- [ ] Ao abrir o Claude Code na pasta, `/skills` lista `editing-video-job` e as `hyperframes*`.
-- [ ] Nada pessoal: sem nomes, marcas, caminhos de outra máquina ou mídia no histórico (`git log --stat`).
+## Language
 
-## Solução de problemas
+Code, folders, files, keys and commands are in English. The skills, code comments and messages printed by the tools
+are in Brazilian Portuguese, and transcription is forced to `pt` by default (`python -m common.transcribe <job>
+--language en` changes it). Claude Code follows the skills whichever language you talk to it in.
 
-| Sintoma | Causa provável | O que fazer |
+## Checking this repository
+
+- [ ] `INSTALL_PROMPT.md` runs from start to end on a clean machine and `python -m common.doctor` ends with "Tudo pronto."
+- [ ] The phase 6 end-to-end test produces Stories and Reels, and `verify_cut` matches word by word.
+- [ ] The Reels `check` says "layout ok" and the draft frames have nothing on the face.
+- [ ] Opening Claude Code in the folder, `/skills` lists `edit-video`, `short-video`, `long-video`, `animation` and the
+      `hyperframes*` skills.
+- [ ] Nothing personal: no names, paths from another machine or media in the history (`git log --stat`).
+
+## Troubleshooting
+
+| Symptom | Likely cause | What to do |
 |---|---|---|
-| `exit 127` ao chamar um `.sh` a partir do Python no Windows | `bash` resolveu para o WSL | use `vetools.bash()` (Git Bash por caminho) |
-| Encode NVENC parado sem progresso | WhisperX usando a GPU ao mesmo tempo | não rode transcrição e encode NVENC juntos |
-| Áudio picotado no editor | taxa da timeline ≠ taxa da câmera | iguale à câmera e reimporte |
-| Palavra cortada / frase repetida no short | tempo do WhisperX dentro da palavra / retake colado | `cut_audit.py` + `retranscribe_window.py`, `WORD_FIX_T` |
-| Recorte errado num clipe em pé | `rotation=-90` ignorada | confira a rotação; em pé não há recorte |
-| Cores lavadas no editor ou player depois do bake | tags bt709 fora do bitstream | não remova os `-bsf:v *_metadata` dos scripts |
-| Skill cita comando que o CLI não tem | skills do `main` instaladas por cima | restaure `.claude/skills` do git; nunca `skills update` |
+| NVENC encode or render stuck with no progress | WhisperX using the GPU at the same time | one task at a time: `python -m common.gpu_lock -- ...` |
+| Word clipped or phrase repeated | WhisperX timing inside the word, or a swallowed restart | `retake_scan --run`, `start`/`end`/`word_fix` in `cut.json`, `verify_cut` again |
+| Every cut lands early | the raw audio starts after the video | `new_job --transcribe` fixes it; check the delay it prints |
+| Wrong crop on a portrait clip | `rotation=-90` ignored | in portrait the whole frame is already 9:16: no crop |
+| `LAYOUT ...` and render blocked | card on the face or outside the margin | move the event or the scene; do not turn the guard off |
+| 4K render refuses to start for lack of disk | disk capture keeps raw RGBA frames | `HF_CAPTURE_PARALLEL_STREAM=true` (`animation/hf.py` sets it) and `VE_TMP` on a disk with room |
+| Render killed for lack of RAM | too many capture browsers | `VE_HF_WORKERS=3` |
+| Washed-out colors in a player after the bake | bt709 tags missing from the bitstream | keep the `-bsf:v *_metadata` filters in the scripts |
+| `exit 127` when Python calls a `.sh` on Windows | `bash` resolved to WSL | use `vetools.bash()` (Git Bash by path) |
+| A skill mentions a command the CLI lacks | skills from `main` installed on top | restore `.claude/skills` from git; never `skills update` |
 
-Mais em `.claude/skills/editing-video-job/references/armadilhas.md`.
+More in `.claude/skills/edit-video/references/pitfalls.md`.
 
-## Créditos e licenças
+## Credits and licenses
 
-Código deste repositório (scripts, templates, docs): licença MIT, ver [`LICENSE`](LICENSE). Componentes de terceiros
-(skills do HyperFrames, talking-head-recut, efeitos sonoros, GSAP, fontes) mantêm suas licenças: ver
+Code in this repository: MIT license, see [`LICENSE`](LICENSE). Third-party components (HyperFrames skills,
+talking-head-recut, sound effects, fonts) keep their own licenses, and GSAP is downloaded from npm on your machine: see
 [`THIRD_PARTY.md`](THIRD_PARTY.md).
