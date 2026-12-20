@@ -1,0 +1,16 @@
+{
+ "_about": "Reels/TikTok/Shorts de __JOB__. Ritmo de Reels: corte seco em toda pausa > 0,25 s, sem respiro (pad_in 0), muletas e repetições fora. Se a respiração/sala esconde as pausas, ponha sil_db (ex. -50). Campos em common/cut.py.",
+ "raw": "__RAW__",
+ "lut": "__LUT__",
+ "_lut_note": "__LUT_NOTE__",
+ "slug": "__SLUG__",
+ "theme": "",
+ "publish": "",
+ "loudness": -14,
+ "gap": 0.25,
+ "pad_in": 0,
+ "join": 0.25,
+ "word_fix": {},
+ "seq": [],
+ "_out_notes": []
+}

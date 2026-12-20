@@ -1,22 +1,25 @@
-# Esta máquina (CLAUDE.local.md — fora do git)
+# This machine (CLAUDE.local.md, out of git)
 
-Preenchido pelo INSTALL_PROMPT.md. Atualize quando algo mudar. Só fatos verificados nesta máquina.
+Filled in by INSTALL_PROMPT.md. Update it when something changes. Only facts verified on this machine.
 
-- **Instalado em**: AAAA-MM-DD
-- **SO / CPU / RAM**:
-- **GPU**: (ex.: NVIDIA RTX ..., VRAM; ou "sem GPU NVIDIA")
-- **ffmpeg / ffprobe**: versão e caminho
-- **Encoder detectado** (`vetools.hwenc()`): videotoolbox | nvenc | sw
-- **Decodificação da câmera**: (ex.: HEVC 4:2:2 10-bit em software, ~N fps em 4K)
-- **Node**: versão; `npx hyperframes@0.8.40 doctor`: resultado
-- **Venv whisperx**: caminho do python, torch x.y (+cuNNN?), device cuda/float16 ou cpu/int8, tempo de 60 s de áudio
-- **Venv ocio**: OpenColorIO versão (ou "não instalado: câmera não é Apple Log")
-- **bash**: (Windows: Git Bash em C:\Program Files\Git\bin\bash.exe)
-- **Editor de vídeo** (para o .otio do vídeo longo), se houver: nome, versão e se o import do .otio foi conferido
-- **Pasta de entrega dos shorts** (`VE_FINAL_DIR`), se houver:
-- **Câmera e formato de gravação**: (ex.: Apple Log 2 4:2:2 10-bit, 30p; ou Rec.709 h264)
-- **Gravação de tela**: (ex.: OBS 16:9 1080p .mkv sem timecode)
+- **Installed on**: YYYY-MM-DD
+- **OS / CPU / RAM**:
+- **GPU**: (e.g. NVIDIA RTX ..., VRAM; or "no NVIDIA GPU")
+- **ffmpeg / ffprobe**: version and path
+- **Detected encoder** (`vetools.hwenc()`): videotoolbox | nvenc | sw
+- **Camera decoding**: (e.g. HEVC 4:2:2 10-bit in software, ~N fps at 4K)
+- **Node / npm**: versions; `npx hyperframes@0.8.40 doctor`: result
+- **WhisperX venv**: python path, torch x.y (+cuNNN?), device cuda/float16 or cpu/int8, time for 60 s of audio;
+  OpenCV (requirements/extras.txt) installed?
+- **OCIO venv**: OpenColorIO version (or "not installed: camera is not Apple Log")
+- **bash**: (Windows: Git Bash at C:\Program Files\Git\bin\bash.exe)
+- **4K render**: minutes per minute of video (Reels, cartoon, long); `VE_HF_WORKERS` if it had to be lowered
+- **Temp files and builds**: `VE_TMP` (default ~/.cache/video-editor/tmp); disk for the build/ folders if different
+- **Default theme** (`VE_THEME` or `theme` in each job.json):
+- **Delivery folders** (each product's `publish`), if any:
+- **Camera and recording format**: (e.g. Apple Log 2 4:2:2 10-bit, 30p; or Rec.709 h264)
+- **Screen recording**: (e.g. OBS 16:9 1080p .mkv without timecode)
 
-## Peculiaridades encontradas na instalação
+## Quirks found during installation
 
-- (o que deu errado e como foi resolvido, com a mensagem de erro curta)
+- (what went wrong and how it was fixed, with the short error message)

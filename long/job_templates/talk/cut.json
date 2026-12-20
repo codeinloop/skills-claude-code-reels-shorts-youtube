@@ -1,0 +1,18 @@
+{
+ "_about": "Palestra de __JOB__ (python -m long.talk __JOB__ …): uma câmera fixa no fundo da sala. seq = faixas de palavras que ficam (fora: retomadas, 'calma aí', ajuste de equipamento, convite a um QR code que não vale para quem assiste depois); pausa > gap vira corte com pad_in de ar de cada lado; \"end\" (s da câmera) segura o plano depois da última palavra, para o aplauso. Enquadramentos, tela e evento: talk.py.",
+ "raw": "__RAW__",
+ "lut": "__LUT__",
+ "_lut_note": "__LUT_NOTE__",
+ "slug": "__SLUG__",
+ "loudness": -14,
+ "gap": 2.2,
+ "pad_in": 0.4,
+ "join": 0.6,
+ "word_fix": {},
+ "seq": [],
+ "_example_seq": [
+  {"id": "mc", "w": [101, 108], "end": 54.6, "note": "o apresentador chama + aplauso"},
+  {"id": "opening", "w": [116, 139], "note": "boa tarde, o tema (fora: QR code e links)"}
+ ],
+ "_out_notes": []
+}

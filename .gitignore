@@ -1,4 +1,4 @@
-# por máquina: nunca no git
+# per machine: never in git
 CLAUDE.local.md
 .mcp.json
 .claude/settings.local.json
@@ -8,25 +8,28 @@ __pycache__/
 .DS_Store
 *.log
 
-# mídia de job (GBs): nunca no git
+# job media (GBs): never in git
 projects/*/raw/*
 projects/*/media/
-projects/*/timeline/
 projects/*/outputs/*
 projects/*/transcript/audio.wav
 projects/*/transcript/.whisperx/
-projects/*/overlays/out/
-projects/*/overlays/cards/*/snapshots/
-projects/*/graphics/*.mov
-projects/*/graphics/*.wav
-projects/*/social/comp/
+projects/*/*/build/
+projects/*/*/final/
+projects/*/*/snapshot/
+projects/*/covers/fonts/
+projects/*/covers/*.html
+projects/*/covers/f_*.png
+# test jobs (install check, module tests): never in git
+projects/test-*/
 luts/*.cube
 
-# mídia por extensão, em qualquer lugar
+# media by extension, anywhere
 *.mov
 *.MOV
 *.mp4
 *.mkv
+*.m4a
 *.wav
 *.mp3
 *.png
@@ -34,5 +37,8 @@ luts/*.cube
 *.npy
 *.otio
 
-# exceção: as skills do projeto trazem mp3/png/etc. de terceiros (SFX, exemplos) e são versionadas
+# exception: the bundled third-party skills ship mp3/png/etc. (SFX, examples) and are versioned
 !.claude/skills/**
+
+# your own commercial font (licensed to you only): stays out of git
+animation/themes/_fonts/*.local.ttf

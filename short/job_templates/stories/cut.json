@@ -1,0 +1,16 @@
+{
+ "_about": "Stories de __JOB__: só a fala, erros e repetições fora, cor boa, 4K. Ritmo de Stories: pausas de até 0,5 s ficam. Campos em common/cut.py.",
+ "raw": "__RAW__",
+ "lut": "__LUT__",
+ "_lut_note": "__LUT_NOTE__",
+ "slug": "__SLUG__",
+ "publish": "",
+ "loudness": -14,
+ "max_len": 59.5,
+ "gap": 0.5,
+ "pad_in": 0.07,
+ "join": 0.6,
+ "word_fix": {},
+ "seq": [],
+ "_out_notes": []
+}
