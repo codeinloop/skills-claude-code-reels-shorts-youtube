@@ -1,77 +1,103 @@
-# Sistema de edição de vídeo — notas para o Claude
+# Video editing system: notes for Claude
 
-Clipe bruto → transcrição WhisperX → lista de cortes → **timeline trimável** (`.otio`, importada no editor de vídeo)
-→ overlays HyperFrames em V3+ → acabamento no editor.
-Ou: clipe bruto → **short vertical 9:16** renderizado só com HyperFrames.
-Nunca achate o corte do vídeo longo num MP4 renderizado.
+Raw clip → WhisperX transcript with per-word timing → **cut written in `cut.json`** (ranges of word indexes) → cuts
+snapped to the real audio → joined base → **word-by-word verification** → visual layer in HyperFrames (HTML + GSAP) →
+4K delivery. No video editor; an `.otio` for anyone who wants to finish in an editor is optional.
 
-**Antes de editar qualquer job, leia a skill `editing-video-job`** (`.claude/skills/editing-video-job/`): runbook,
-regras editoriais e armadilhas conhecidas.
+**Start with the `edit-video` skill** (`.claude/skills/edit-video/`): job intake, transcription, color and cut. Then the
+product skill: `short-video` (Stories and Reels), `long-video` (16:9 YouTube and talk), `animation` (cartoon explainer,
+narration-only video, covers, styles). Known pitfalls are in `.claude/skills/edit-video/references/pitfalls.md`.
 
-## Esta máquina
+The skills, code comments and console messages are in Brazilian Portuguese; names, files, keys and commands are in
+English. Answer the user in the language they write in.
 
-Os fatos desta máquina (SO, GPU, encoder, venvs, editor de vídeo, pastas de entrega) ficam em **`CLAUDE.local.md`**
-(fora do git; modelo em `CLAUDE.local.md.example`, preenchido pelo `INSTALL_PROMPT.md`). Para conferir o ambiente:
-`python scripts/doctor.py` (ou `--quick`).
+## Code: four folders
 
-Tudo que é específico de máquina vive em **um lugar**: `scripts/vetools.py` (importado pelos scripts Python) e
-`scripts/_env.sh` (sourced pelos `.sh`) resolvem ffmpeg/ffprobe, o python dos venvs (`bin/python` ou
-`Scripts/python.exe`), o encoder de hardware (`videotoolbox` / `nvenc` / `sw`), o bash certo no Windows e o escape de
-caminhos do Windows dentro de filtros do ffmpeg. Sobrescreva com `VE_FFMPEG`, `VE_FFPROBE`, `VE_HWENC` quando a
-detecção errar. Nunca coloque um caminho absoluto, um python de venv ou um encoder fixo num script.
+| Folder | What it has | Skill |
+|---|---|---|
+| `common/` | what every product uses: per-machine tools, new job, transcription, color, the cut model, checks, face, GPU queue, doctor | `edit-video` |
+| `short/` | vertical 9:16: Stories (cut only, parts ≤ 59.5 s) and Reels (cards, captions, zoom, sounds) | `short-video` |
+| `long/` | horizontal 16:9: YouTube video built from layouts, fixed-camera talk, optional OTIO path | `long-video` |
+| `animation/` | swappable theme, HyperFrames, sounds, cartoon explainer kit, support animations, covers, narration, styles | `animation` |
 
-- Venvs: `~/.cache/video-editor/whisperx-venv` (Python 3.11, whisperx 3.8.6, `large-v3`, CUDA float16 com GPU NVIDIA,
-  CPU int8 sem) e `~/.cache/video-editor/ocio-venv` (OpenColorIO, só para LUT de Apple Log).
-- Scripts que usam numpy (`sync_screen.py`, `screen_activity.py`, `cut_audit.py`, `verify_cut.py`,
-  `retranscribe_window.py`, `plan_cuts.py` e `build_social.py` dos jobs) rodam com o python do venv do whisperx.
-- `.sh` são bash: `bash scripts/x.sh` em qualquer máquina (Git Bash no Windows).
+Everything runs **from the repo root** as a module: `python -m common.new_job …`, `python -m short.reels …`. The `.sh`
+files are bash: `bash common/bake_grade.sh …` (Git Bash on Windows). Every module has its usage in the docstring at the
+top; not all of them accept `-h`, read the docstring.
 
-## Repositório
+## This machine
 
-Um branch por job (`job/<job>`). Mídia é ignorada **por extensão em qualquer lugar** (`*.mov`, `*.mp4`, `*.wav`,
-`*.mp3`, `*.png`, `*.jpg`, `*.npy`, `*.otio`, …) além das pastas `raw/`, `media/`, `timeline/`, `outputs/` —
-exceto dentro de `.claude/skills/`, que é versionado inteiro. Jobs em `projects/<job>/`, nome pelo **conteúdo** em
-kebab-case.
+Facts about this machine (OS, GPU, encoder, venvs, render times, delivery folders) live in **`CLAUDE.local.md`** (out
+of git; template in `CLAUDE.local.md.example`, filled in by `INSTALL_PROMPT.md`). To check the environment:
+`python -m common.doctor` (or `--quick`).
+
+Everything machine-specific lives in **one place**: `common/vetools.py` (Python) and `common/_env.sh` (bash) resolve
+ffmpeg/ffprobe, the venv python (`bin/python` or `Scripts/python.exe`), the hardware encoder (`videotoolbox` /
+`nvenc` / `sw`), the right bash on Windows and path escaping inside ffmpeg filters. Never write an absolute path, a
+venv python or a fixed encoder into a script.
+
+Variables that drive the detection: `VE_FFMPEG`, `VE_FFPROBE`, `VE_HWENC`, `VE_TMP` (render temp files; default
+`~/.cache/video-editor/tmp`), `VE_THEME`, `VE_HF_WORKERS` (fewer capture browsers when RAM is short), `VE_CV2_PY` (a
+python with OpenCV, if not the WhisperX venv one), `VE_CHROME` (covers), `VE_GPU_LOCK`.
+
+Venvs: `~/.cache/video-editor/whisperx-venv` (Python 3.11, whisperx 3.8.6, `large-v3`, CUDA float16 with an NVIDIA
+GPU, CPU int8 without; plus OpenCV from `requirements/extras.txt`) and `~/.cache/video-editor/ocio-venv`
+(OpenColorIO, only for the Apple Log LUT). Almost everything runs with the WhisperX venv python (`$PY`): numpy, OpenCV
+and in-process WhisperX.
+
+## A job
+
+```
+projects/<job>/                named after the CONTENT, kebab-case; created by python -m common.new_job
+  job.json                     created, origin, raw, theme
+  raw/                         the raw clip (copy or link; the original is never moved or changed)
+  transcript/                  words.json (WhisperX), audio.wav, transcript_with_times.txt
+  media/cam_709.mov            the camera graded once (bake); every product cuts from it
+  <product>/cut.json           the talk that stays: stories, reels, cartoon, long, talk
+  <product>/build/             everything generated (out of git)
+```
+
+`cut.json` (`common/cut.py` documents every key): `seq` with entries `{"id", "w": [first, last]}` (indexes into
+`words.json`), `span` for a stretch with no speech, `gap`/`tail`/`start`/`end` per entry; `word_fix` corrects one
+word's timing; `gap`, `pad_in`, `join`, `sil_db` set the pace (Stories 0.5 / 0.07 / 0.6; Reels and cartoon 0.25 / 0 /
+0.25); `max_len` splits into parts; `loudness` −14. Each product's template lives in `<area>/job_templates/` (the
+cartoon one in `animation/cartoon/job_template/`).
+
+## Rules for every product
+
+- **Verify the cut before any render**: cuts snapped to the audio (`common.cut_audit`), `common.retake_scan --run`
+  (WhisperX hides restarts in the whole-file pass) and `common.verify_cut` on the assembled base (it must match word by
+  word; read a spelling difference, do not ignore it).
+- **The same idea said twice**: keep only the last complete take.
+- **On screen only what is said or a checkable fact** from the project's own sources. No slogans, no invented numbers.
+- **Nothing on the face and nothing outside the safe margin** in vertical videos: the templates have a guard
+  (`LAYOUT …` in the console) and `check` blocks the render.
+- **Deliver in 4K** (vertical 2160x3840, horizontal 3840x2160), −14 LUFS, bt709 in the bitstream. Only previews are
+  small.
+- **One heavy GPU task at a time**: WhisperX together with an NVENC encode or a HyperFrames render stalls both for
+  minutes. Run through the queue: `$PY -m common.gpu_lock --name <who> -- <command>`; `vetools.gpu_jobs()` lists who is
+  using it.
+- **Media never goes into git** (ignored by extension in any folder, plus `raw/`, `media/`, `build/`, `final/`). Test
+  jobs are named `test-*` and are ignored whole.
+- **Never a network path `\\server\…`**: map a drive letter (`new_job` refuses such a raw clip, and a link to it makes
+  every read ask for permission again).
+
+## Themes
+
+Colors, fonts, channel name and handle live in `animation/themes/<name>.json`; no template has a color or font in its
+code. Order: `--theme` argument > `VE_THEME` > `"theme"` in `job.json` > `neutral`. `codeinloop` is an example channel
+theme. Free fonts in `animation/themes/_fonts/` (OFL); a commercial font of yours goes in as `*.local.ttf` (out of git).
 
 ## HyperFrames
 
-Fixado em **0.8.40** — sempre `npx hyperframes@0.8.40`, nunca flutuante. As skills `hyperframes*`, `media-use` e
-`talking-head-recut` em `.claude/skills/` são as da 0.8.40 (Apache-2.0, ver `THIRD_PARTY.md`); **não rode
-`npx hyperframes skills update`** por cima (clona o `main` do GitHub, mais novo que o CLI). Não usamos TTS, BGM gerada,
-whisper-cpp nem render em Docker do HyperFrames. Overlays do vídeo longo: ProRes 4444 `--format mov`, em pedaços
-curtos, em V3 (cartões) / V4+ (inserts).
+Pinned to **0.8.40**: always `npx hyperframes@0.8.40`, never floating (`animation/hf.py` takes care of it). The
+`hyperframes*`, `media-use` and `talking-head-recut` skills in `.claude/skills/` are the 0.8.40 ones (Apache-2.0, see
+`THIRD_PARTY.md`); **do not run `npx hyperframes skills update`** on top of them (it clones GitHub `main`, newer than
+the CLI). GSAP is not in the repo: `animation.hf.gsap_dist()` downloads `gsap@3.15.0` from npm into
+`~/.cache/video-editor`. 4K render: `HF_CAPTURE_PARALLEL_STREAM=true` and temp files in `VE_TMP` (disk capture keeps
+raw RGBA frames and fills hundreds of GB); the master then sets bt709 and −14 LUFS.
 
-## Timeline do vídeo longo (OTIO)
+## Repository
 
-`scripts/build_otio.py` gera o `.otio`, importado à mão no editor de vídeo num projeto com a **mesma taxa de quadros da
-câmera** (timeline e reprodução). Depois de trimar, a timeline exportada como OTIO devolve os tempos para
-`scripts/timeline_words.py`. Trilhas: **V1** câmera (+ intro/outro) · **V2** tela/PIP · **V3** cartões ·
-**V4+** inserts · **A1** áudio da câmera · **A2** whoosh · **A3+** áudio dos inserts.
-Não há integração por script ou MCP com nenhum editor: o `.otio` é a interface.
-
-## Scripts
-
-- `scripts/doctor.py [--quick]` — confere ffmpeg, encoder, bash, venvs, node, HyperFrames, skills.
-- `scripts/new_job.sh <arquivo-bruto> <job>` — copia (nunca move) para `projects/<job>/raw/` e roda ffprobe.
-- `scripts/use_template.py <job> short|long` — copia `templates/social/` para `projects/<job>/social/` ou
-  `templates/long/plan_cuts.py` para `projects/<job>/transcript/`.
-- `scripts/transcribe.py <job> [--force] [--language pt] [--file raw/<camera>] [--device cpu|cuda]` — WhisperX com
-  tempo por palavra → `transcript/words.json` (cache; idioma forçado porque a auto-detecção só ouve 30 s).
-- `scripts/transcript_txt.py <job>` — `transcricao_com_tempos.txt`, um segmento por linha com o índice da 1ª palavra.
-- `scripts/suggest_retakes.py <job>` — sugere retakes → `transcript/retakes_suggested.json` (revise à mão).
-- `scripts/cut_audit.py <job> <a-b> …` — encaixa cortes no áudio real + flags de palavras esticadas/retakes colados.
-- `scripts/retranscribe_window.py <job> <camera> <s> <e> …` — re-transcreve janelas curtas para achar gaguejadas.
-- `scripts/verify_cut.py <job>` — re-transcreve a base de um short e compara palavra por palavra com o roteiro.
-- `scripts/make_applelog2_lut.py out.cube [--exposure STOPS] [--wb R G B]` — LUT Apple Log 2 → Rec.709 (OCIO + ACES 2.0;
-  venv ocio).
-- `scripts/color_stills.sh <job> <camera> <t1> <t2> <t3>` — 3 LUTs candidatas + `graphics/color_stills.png`.
-- `scripts/bake_grade.sh <camera> <lut> <out.mov> [seek dur]` — câmera Log → Rec.709 HEVC 10-bit, mesmo TC/quadros.
-- `scripts/sync_screen.py <job> --camera raw/CAM --screen raw/TELA` — offset da gravação de tela por correlação.
-- `scripts/make_screen_sync.py <job>` — tela → `media/tela_sync_30p.mov` (30p, 3840x2160, TC da câmera).
-- `scripts/screen_activity.py <job>` — atividade da tela por 0,5 s → `transcript/screen_act.npy`.
-- `scripts/render_pip.sh <camera> <tela> <lut> <out> <CX> <CY> <SQ>` — tela cheia + câmera em círculo, para a V2.
-- `scripts/build_otio.py <job> --camera … --screen … --out timeline/X.otio --name "Título"` — `cuts.json` → OTIO.
-- `scripts/otio_check.py <file.otio>` — duração por trilha, sobreposições, mídia ausente.
-- `scripts/timeline_words.py <job> <file.otio> <camera-file-name>` — palavras em tempo de timeline.
-- `scripts/words_to_srt.py <job>` — `transcript/legenda.srt`.
-- `scripts/chapters.py <job>` — capítulos do YouTube a partir das notas `§` do `plan_cuts.py`.
+One branch per job (`job/<job>`) if you want to keep the decisions (the job's `cut.json`, `effects.py`, `cartoon.py`,
+`assembly.py`); never the media. New code goes into the area's folder; what two products use goes into `common/` or
+`animation/`. Names, folders, files and commit messages are in English.

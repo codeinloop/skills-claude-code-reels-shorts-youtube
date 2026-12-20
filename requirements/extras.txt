@@ -1,0 +1,5 @@
+# Extras do venv do WhisperX: rastreio de rosto (comum.face_track), pele (comum.medir_pele), palestra (longo.palestra).
+# Instale sem resolver dependências, para não trocar o numpy do venv (o 4.14 roda com numpy 2.x):
+#   uv pip install --python <venv-python> --no-deps -r requirements/extras.txt
+# Não use opencv 5.x: o pacote 5.1.0.95 do PyPI não traz cv2.CascadeClassifier (o detector de rosto Haar).
+opencv-python-headless==4.14.0.94

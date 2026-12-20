@@ -1,0 +1,25 @@
+{
+ "_about": "Vídeo longo 16:9 de __JOB__ (python -m long.assemble __JOB__ …). seq = faixas de palavras na ordem do vídeo; por entrada: layout (cam | scr | deck | phone | dphone), zoom, view, source, pip, section, anim. Clipes (vinheta, cartão de capítulo, b-roll com som) ficam em clips, ancorados com before/after numa entrada. Campos do corte em common/cut.py; dos layouts em long/assemble.py.",
+ "raw": "__RAW__",
+ "lut": "__LUT__",
+ "_lut_note": "__LUT_NOTE__",
+ "slug": "__SLUG__",
+ "loudness": -14,
+ "gap": 0.55,
+ "pad_in": 0.07,
+ "join": 0.6,
+ "word_fix": {},
+ "seq": [],
+ "clips": [],
+ "_example_seq": [
+  {"id": "e01", "w": [0, 40], "note": "abertura: o problema em uma frase"},
+  {"id": "e02", "w": [41, 120], "layout": "scr", "view": "terminal", "note": "demonstração"},
+  {"id": "e03", "w": [121, 150], "zoom": 1.38, "note": "frase forte em soco de zoom"},
+  {"id": "e04", "w": [151, 260], "layout": "deck", "source": "slides", "section": "parte 2", "note": "explicação com slide"}
+ ],
+ "_example_clips": [
+  {"id": "card1", "before": "e02", "card": "part1"},
+  {"id": "bumper", "after": "e01", "file": "media/bumper.mp4"}
+ ],
+ "_out_notes": []
+}
